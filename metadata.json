@@ -1,0 +1,6 @@
+{
+  "name": "EarnKaro",
+  "description": "Android rewards and earning platform with verified tasks, daily quizzes, referrals, rewarded ads, and gift card redemptions.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

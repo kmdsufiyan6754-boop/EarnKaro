@@ -1,0 +1,820 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EarnKaro Admin Console</title>
+  <style>
+    :root {
+      --bg: #060908;
+      --surface: #0d1612;
+      --border: rgba(16, 185, 129, 0.25);
+      --emerald: #10b981;
+      --gold: #f59e0b;
+      --text: #f1f5f3;
+      --muted: #9cafa6;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: var(--bg); color: var(--text); padding: 24px; line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border); }
+    h1 { font-size: 1.6rem; color: var(--emerald); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .card { background: linear-gradient(180deg, rgba(19, 34, 28, 0.85), rgba(10, 18, 15, 0.9)); border: 1px solid var(--border); border-radius: 18px; padding: 18px; margin-bottom: 18px; }
+    .metric { font-size: 1.8rem; font-weight: 700; color: var(--gold); margin-top: 6px; }
+    .btn { background: var(--emerald); color: #021a12; border: none; padding: 10px 16px; border-radius: 10px; font-weight: 600; cursor: pointer; }
+    .btn-danger { background: var(--danger); color: #fff; }
+    .btn-outline { background: transparent; color: var(--text); border: 1px solid var(--border); }
+    input, select, textarea { width: 100%; background: #08100d; color: var(--text); border: 1px solid var(--border); border-radius: 10px; padding: 10px; margin: 6px 0 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; }
+    th, td { text-align: left; padding: 10px; border-bottom: 1px solid rgba(255,255,255,0.08); font-size: 0.9rem; }
+    th { color: var(--muted); }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; background: rgba(16,185,129,0.18); color: var(--emerald); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>EarnKaro Admin Dashboard</h1>
+        <p style="color: var(--muted);">Firestore Enterprise Control Plane &amp; Zero-Trust Operations</p>
+      </div>
+      <div id="auth-controls">
+        <button class="btn" id="login-btn">Sign in with Google</button>
+        <button class="btn btn-outline" id="logout-btn" style="display:none;">Sign Out</button>
+      </div>
+    </header>
+
+    <div id="admin-notice" class="card">
+      Sign in with an authorized admin Google account to manage users, tasks, quizzes, gift cards, redemptions, and audit logs.
+      <br><small style="color: var(--muted);">Replace <code>firebaseConfig</code> in this file with your Web App config from Firebase Console before hosting.</small>
+    </div>
+
+    <div id="dashboard" style="display:none;">
+      <div class="grid">
+        <div class="card"><div>Active Tasks</div><div class="metric" id="stat-tasks">0</div></div>
+        <div class="card"><div>Pending Submissions</div><div class="metric" id="stat-subs">0</div></div>
+        <div class="card"><div>Pending Redemptions</div><div class="metric" id="stat-reds">0</div></div>
+        <div class="card"><div>Registered Users</div><div class="metric" id="stat-users">0</div></div>
+      </div>
+
+      <div id="status-banner" class="card" style="display:none; border-color: var(--emerald);"></div>
+
+      <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));">
+        <div class="card">
+          <h3>Create Verified Task</h3>
+          <input id="task-title" placeholder="Task title (min 3 chars)" />
+          <textarea id="task-desc" placeholder="Description (min 5 chars)"></textarea>
+          <textarea id="task-inst" placeholder="Step-by-step instructions (min 5 chars)"></textarea>
+          <select id="task-cat">
+            <option value="survey">Survey</option>
+            <option value="verification">Verification</option>
+            <option value="learning">Learning</option>
+            <option value="partner">Partner</option>
+          </select>
+          <input id="task-pts" type="number" min="1" max="10000" value="50" placeholder="Reward points" />
+          <label style="display:flex; align-items:center; gap:8px; margin-bottom:12px; color: var(--muted);">
+            <input id="task-approval" type="checkbox" checked style="width:auto; margin:0;" />
+            Require admin approval before crediting points
+          </label>
+          <button class="btn" id="create-task-btn">Publish Task</button>
+        </div>
+
+        <div class="card">
+          <h3>Gift Card Management — Add Gift Card</h3>
+          <input id="gc-title" placeholder="Gift Card Name (e.g., Amazon Pay Voucher)" />
+          <input id="gc-brand" placeholder="Brand Name (e.g., Amazon)" />
+          <input id="gc-denom" placeholder="Gift Card Value (e.g., ₹100)" />
+          <input id="gc-pts" type="number" min="10" max="1000000" value="1000" placeholder="Required User Points" />
+          <input id="gc-qty" type="number" min="1" max="500" value="1" placeholder="Gift Card Quantity" />
+          <textarea id="gc-codes" placeholder="Actual Redeem Code(s) — 1 unique real code per unit (newline or comma separated). Never enter fake codes."></textarea>
+          <input id="gc-expiry" type="date" placeholder="Expiry Date (YYYY-MM-DD)" />
+          <select id="gc-status">
+            <option value="active">Status: Active</option>
+            <option value="inactive">Status: Inactive</option>
+          </select>
+          <button class="btn" id="create-gc-btn">Save Gift Card &amp; Codes</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Rewarded Ad Daily Settings</h3>
+        <div class="grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+          <div>
+            <label for="ad-daily-limit" style="color:var(--muted); font-size:13px;">Daily Rewarded Ads Per User (0 - 100,000)</label>
+            <input id="ad-daily-limit" type="number" min="0" max="100000" value="10000" />
+          </div>
+          <div>
+            <label for="ad-reward-pts" style="color:var(--muted); font-size:13px;">Reward Points Per Verified Ad</label>
+            <input id="ad-reward-pts" type="number" min="0" max="1000" value="15" />
+          </div>
+        </div>
+        <button class="btn" id="save-ad-settings-btn">Save Daily Ad Limit</button>
+      </div>
+
+      <div class="card">
+        <h3>Gift Card Catalog &amp; Stock</h3>
+        <table>
+          <thead><tr><th>Name</th><th>Brand</th><th>Value</th><th>Points</th><th>Expiry</th><th>Stock</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="gc-table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Gift Card Redeem Code Vault (Admin Only)</h3>
+        <table>
+          <thead><tr><th>Card</th><th>Code</th><th>Expiry</th><th>Status</th><th>Assigned To</th><th>Action</th></tr></thead>
+          <tbody id="gc-codes-table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Pending Task Submissions</h3>
+        <table>
+          <thead><tr><th>User</th><th>Task</th><th>Points</th><th>Proof</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="subs-table"></tbody>
+        </table>
+      </div>
+
+      <div class="card">
+        <h3>Redemption Requests</h3>
+        <table>
+          <thead><tr><th>Email</th><th>Gift Card</th><th>Points</th><th>Assigned Code</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody id="reds-table"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js";
+    import { getFirestore, collection, addDoc, doc, getDocs, query, where, limit, setDoc, updateDoc, deleteDoc, writeBatch, onSnapshot, runTransaction, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js";
+
+    // Populate with your Firebase Console Web App config for gen-lang-client-0023095370
+    const firebaseConfig = {
+      apiKey: "REPLACE_WITH_FIREBASE_WEB_API_KEY",
+      authDomain: "gen-lang-client-0023095370.firebaseapp.com",
+      projectId: "gen-lang-client-0023095370"
+    };
+    const DATABASE_ID = "ai-studio-android-earnkaro-fc5beb5e-caf1-432c-bb7c-f338d991cfac";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, DATABASE_ID);
+
+    function showBanner(msg, isError = false) {
+      const el = document.getElementById("status-banner");
+      el.style.display = "block";
+      el.style.borderColor = isError ? "var(--danger)" : "var(--emerald)";
+      el.style.color = isError ? "var(--danger)" : "var(--emerald)";
+      el.textContent = msg;
+    }
+
+    function appendCell(tr, text) {
+      const td = document.createElement("td");
+      td.textContent = text == null ? "" : String(text);
+      tr.appendChild(td);
+      return td;
+    }
+
+    document.getElementById("login-btn").onclick = () => signInWithPopup(auth, new GoogleAuthProvider());
+    document.getElementById("logout-btn").onclick = () => signOut(auth);
+
+    onAuthStateChanged(auth, (user) => {
+      const dash = document.getElementById("dashboard");
+      const notice = document.getElementById("admin-notice");
+      document.getElementById("login-btn").style.display = user ? "none" : "inline-block";
+      document.getElementById("logout-btn").style.display = user ? "inline-block" : "none";
+      dash.style.display = user ? "block" : "none";
+      notice.style.display = user ? "none" : "block";
+      if (user) bindAdminStreams(user);
+    });
+
+    function bindAdminStreams(user) {
+      onSnapshot(collection(db, "tasks"), (snap) => {
+        document.getElementById("stat-tasks").textContent = snap.size;
+      });
+      onSnapshot(collection(db, "users"), (snap) => {
+        document.getElementById("stat-users").textContent = snap.size;
+      });
+      onSnapshot(collection(db, "taskSubmissions"), (snap) => {
+        const tbody = document.getElementById("subs-table");
+        tbody.innerHTML = "";
+        let pending = 0;
+        snap.forEach((d) => {
+          const s = d.data();
+          if (s.status === "pending") pending++;
+          const tr = document.createElement("tr");
+          appendCell(tr, s.userId);
+          appendCell(tr, s.taskTitle);
+          appendCell(tr, `+${s.rewardPoints || 0} PTS`);
+          appendCell(tr, s.proofNote);
+          const statusTd = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = s.status;
+          statusTd.appendChild(pill);
+          tr.appendChild(statusTd);
+
+          const actionTd = document.createElement("td");
+          if (s.status === "pending") {
+            const approveBtn = document.createElement("button");
+            approveBtn.className = "btn";
+            approveBtn.textContent = "Approve";
+            approveBtn.onclick = async () => {
+              try {
+                const credited = await runTransaction(db, async (tx) => {
+                  const subRef = doc(db, "taskSubmissions", d.id);
+                  const subSnap = await tx.get(subRef);
+                  if (!subSnap.exists()) throw new Error("Submission not found.");
+                  const subData = subSnap.data();
+                  if (subData.status !== "pending") throw new Error("Already reviewed.");
+
+                  const taskSnap = await tx.get(doc(db, "tasks", subData.taskId));
+                  const taskData = taskSnap.exists() ? taskSnap.data() : {};
+                  const pts = Number(taskData.rewardPoints ?? taskData.reward_points ?? subData.rewardPoints ?? 0);
+                  if (!pts || pts < 1) throw new Error("Invalid task rewardPoints.");
+
+                  const txRef = doc(db, "transactions", `task_${subData.userId}_${subData.taskId}`);
+                  const txSnap = await tx.get(txRef);
+                  if (txSnap.exists()) throw new Error("Duplicate reward blocked: task already rewarded.");
+
+                  const walletRef = doc(db, "wallets", subData.userId);
+                  const walletSnap = await tx.get(walletRef);
+                  const w = walletSnap.exists()
+                    ? walletSnap.data()
+                    : { availablePoints: 0, lifetimePoints: 0, earnedPoints: 0, redeemedPoints: 0 };
+
+                  tx.set(walletRef, {
+                    userId: subData.userId,
+                    availablePoints: Number(w.availablePoints || 0) + pts,
+                    lifetimePoints: Number(w.lifetimePoints || 0) + pts,
+                    earnedPoints: Number(w.earnedPoints || 0) + pts,
+                    redeemedPoints: Number(w.redeemedPoints || 0),
+                    updatedAt: serverTimestamp(),
+                  });
+                  tx.set(txRef, {
+                    userId: subData.userId,
+                    type: "credit",
+                    source: "task",
+                    points: pts,
+                    referenceId: d.id,
+                    title: `Task Approved: ${subData.taskTitle}`.slice(0, 160),
+                    status: "completed",
+                    createdAt: serverTimestamp(),
+                  });
+                  tx.set(doc(collection(db, "notifications")), {
+                    userId: subData.userId,
+                    title: `Task Approved (+${pts} PTS)`.slice(0, 120),
+                    body: `Your proof for "${subData.taskTitle}" was approved and ${pts} PTS were added to your wallet.`.slice(0, 500),
+                    category: "task",
+                    read: false,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  });
+                  tx.update(subRef, {
+                    status: "approved",
+                    rewardPoints: pts,
+                    reviewNote: "Verified",
+                    updatedAt: serverTimestamp(),
+                  });
+                  return pts;
+                });
+                showBanner(`Submission approved! +${credited} PTS credited to user's wallet.`);
+              } catch (err) {
+                showBanner(err.message || "Approval failed.", true);
+              }
+            };
+            actionTd.appendChild(approveBtn);
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.className = "btn btn-danger";
+            rejectBtn.style.marginLeft = "6px";
+            rejectBtn.textContent = "Reject";
+            rejectBtn.onclick = async () => {
+              try {
+                await runTransaction(db, async (tx) => {
+                  const subRef = doc(db, "taskSubmissions", d.id);
+                  const subSnap = await tx.get(subRef);
+                  if (!subSnap.exists() || subSnap.data().status !== "pending") {
+                    throw new Error("Submission is not pending.");
+                  }
+                  const subData = subSnap.data();
+                  tx.update(subRef, { status: "rejected", reviewNote: "Insufficient proof", updatedAt: serverTimestamp() });
+                  tx.set(doc(collection(db, "notifications")), {
+                    userId: subData.userId,
+                    title: "Task Proof Rejected",
+                    body: `"${subData.taskTitle}" proof was rejected. Please resubmit valid proof.`.slice(0, 500),
+                    category: "task",
+                    read: false,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  });
+                });
+                showBanner("Submission rejected.");
+              } catch (err) {
+                showBanner(err.message || "Reject failed.", true);
+              }
+            };
+            actionTd.appendChild(rejectBtn);
+          }
+          tr.appendChild(actionTd);
+          tbody.appendChild(tr);
+        });
+        document.getElementById("stat-subs").textContent = pending;
+      });
+
+      function isExpiryPast(expiryStr) {
+        const raw = typeof expiryStr === "string" ? expiryStr.trim() : "";
+        if (!raw || raw.toLowerCase() === "no expiry" || !/^\d{4}-\d{2}-\d{2}$/.test(raw)) return false;
+        return raw < new Date().toISOString().slice(0, 10);
+      }
+
+      onSnapshot(collection(db, "giftCards"), (snap) => {
+        const tbody = document.getElementById("gc-table");
+        tbody.innerHTML = "";
+        snap.forEach((d) => {
+          const g = d.data();
+          const tr = document.createElement("tr");
+          appendCell(tr, g.title);
+          appendCell(tr, g.brand);
+          appendCell(tr, g.denominationLabel);
+          appendCell(tr, `${g.requiredPoints} PTS`);
+          appendCell(tr, g.expiryDate || "—");
+          appendCell(tr, g.stockCount ?? 0);
+
+          const stTd = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = g.active ? "Active" : "Inactive";
+          stTd.appendChild(pill);
+          tr.appendChild(stTd);
+
+          const actionTd = document.createElement("td");
+          const toggleBtn = document.createElement("button");
+          toggleBtn.className = "btn btn-outline";
+          toggleBtn.textContent = g.active ? "Deactivate" : "Activate";
+          toggleBtn.onclick = async () => {
+            try {
+              await updateDoc(doc(db, "giftCards", d.id), { active: !g.active, updatedAt: serverTimestamp() });
+              showBanner(`Gift card "${g.title}" ${g.active ? "deactivated" : "activated"}.`);
+            } catch (err) {
+              showBanner(err.message || "Update failed.", true);
+            }
+          };
+          actionTd.appendChild(toggleBtn);
+
+          const addCodeBtn = document.createElement("button");
+          addCodeBtn.className = "btn";
+          addCodeBtn.style.marginLeft = "6px";
+          addCodeBtn.textContent = "+ Code";
+          addCodeBtn.onclick = async () => {
+            const raw = window.prompt(`Enter real redeem code(s) for ${g.title} (comma or newline separated):`);
+            if (!raw) return;
+            const codes = [...new Set(raw.split(/[\n\r,]+/).map((s) => s.trim()).filter(Boolean))];
+            if (!codes.length || codes.some((c) => c.length < 4 || c.length > 120)) {
+              showBanner("Each real code must be 4-120 characters.", true);
+              return;
+            }
+            try {
+              await runTransaction(db, async (tx) => {
+                const cRef = doc(db, "giftCards", d.id);
+                const cSnap = await tx.get(cRef);
+                if (!cSnap.exists()) throw new Error("Gift card not found.");
+                const curStock = Number(cSnap.data().stockCount || 0);
+                codes.forEach((code) => {
+                  const codeRef = doc(collection(db, "giftCardCodes"));
+                  const payload = {
+                    cardId: d.id,
+                    brand: g.brand,
+                    giftCardName: g.title,
+                    code,
+                    status: "available",
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  };
+                  if (g.expiryDate) payload.expiryDate = g.expiryDate;
+                  tx.set(codeRef, payload);
+                });
+                tx.update(cRef, { stockCount: curStock + codes.length, updatedAt: serverTimestamp() });
+              });
+              showBanner(`Added ${codes.length} real code(s) to ${g.title}.`);
+            } catch (err) {
+              showBanner(err.message || "Failed to add codes.", true);
+            }
+          };
+          actionTd.appendChild(addCodeBtn);
+
+          const delBtn = document.createElement("button");
+          delBtn.className = "btn btn-danger";
+          delBtn.style.marginLeft = "6px";
+          delBtn.textContent = "Delete";
+          delBtn.onclick = async () => {
+            try {
+              const codeDocs = await getDocs(query(collection(db, "giftCardCodes"), where("cardId", "==", d.id)));
+              const hasAssigned = codeDocs.docs.some((c) => c.data().status === "assigned");
+              const batch = writeBatch(db);
+              codeDocs.docs.forEach((c) => {
+                if (c.data().status === "available") batch.delete(c.ref);
+              });
+              if (hasAssigned) {
+                batch.update(doc(db, "giftCards", d.id), { active: false, stockCount: 0, updatedAt: serverTimestamp() });
+              } else {
+                batch.delete(doc(db, "giftCards", d.id));
+              }
+              await batch.commit();
+              showBanner(hasAssigned ? "Unused codes removed & card archived." : "Gift card deleted.");
+            } catch (err) {
+              showBanner(err.message || "Delete failed.", true);
+            }
+          };
+          actionTd.appendChild(delBtn);
+
+          tr.appendChild(actionTd);
+          tbody.appendChild(tr);
+        });
+      });
+
+      onSnapshot(collection(db, "giftCardCodes"), (snap) => {
+        const tbody = document.getElementById("gc-codes-table");
+        tbody.innerHTML = "";
+        snap.forEach((d) => {
+          const c = d.data();
+          const tr = document.createElement("tr");
+          appendCell(tr, `${c.giftCardName} (${c.brand})`);
+          appendCell(tr, c.code);
+          appendCell(tr, c.expiryDate || "—");
+          const stTd = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = c.status;
+          stTd.appendChild(pill);
+          tr.appendChild(stTd);
+          appendCell(tr, c.assignedToUserId || "—");
+
+          const actionTd = document.createElement("td");
+          if (c.status === "available") {
+            const delCodeBtn = document.createElement("button");
+            delCodeBtn.className = "btn btn-danger";
+            delCodeBtn.textContent = "Delete";
+            delCodeBtn.onclick = async () => {
+              try {
+                await runTransaction(db, async (tx) => {
+                  const codeRef = doc(db, "giftCardCodes", d.id);
+                  const codeSnap = await tx.get(codeRef);
+                  if (!codeSnap.exists() || codeSnap.data().status !== "available") {
+                    throw new Error("Code already assigned.");
+                  }
+                  const cardRef = doc(db, "giftCards", c.cardId);
+                  const cardSnap = await tx.get(cardRef);
+                  tx.delete(codeRef);
+                  if (cardSnap.exists()) {
+                    tx.update(cardRef, {
+                      stockCount: Math.max(0, Number(cardSnap.data().stockCount || 1) - 1),
+                      updatedAt: serverTimestamp(),
+                    });
+                  }
+                });
+                showBanner("Unused gift card code deleted.");
+              } catch (err) {
+                showBanner(err.message || "Failed to delete code.", true);
+              }
+            };
+            actionTd.appendChild(delCodeBtn);
+          }
+          tr.appendChild(actionTd);
+          tbody.appendChild(tr);
+        });
+      });
+
+      onSnapshot(collection(db, "redemptions"), (snap) => {
+        const tbody = document.getElementById("reds-table");
+        tbody.innerHTML = "";
+        let pending = 0;
+        snap.forEach((d) => {
+          const r = d.data();
+          if (r.status === "pending") pending++;
+          const tr = document.createElement("tr");
+          appendCell(tr, r.recipientEmail);
+          appendCell(tr, `${r.giftCardName || r.brand} (${r.denominationLabel})`);
+          appendCell(tr, r.pointsCost);
+          appendCell(tr, r.assignedCode || "—");
+          const statusTd = document.createElement("td");
+          const pill = document.createElement("span");
+          pill.className = "pill";
+          pill.textContent = r.status;
+          statusTd.appendChild(pill);
+          tr.appendChild(statusTd);
+
+          const actionTd = document.createElement("td");
+          if (r.status === "pending") {
+            const deliverBtn = document.createElement("button");
+            deliverBtn.className = "btn";
+            deliverBtn.textContent = "Assign & Deliver";
+            deliverBtn.onclick = async () => {
+              try {
+                const candidateSnap = await getDocs(
+                  query(
+                    collection(db, "giftCardCodes"),
+                    where("cardId", "==", r.cardId),
+                    where("status", "==", "available"),
+                    limit(10)
+                  )
+                );
+                const candidates = candidateSnap.docs.filter((docItem) => !isExpiryPast(docItem.data().expiryDate));
+                if (!candidates.length) {
+                  throw new Error("Gift Card Out of Stock");
+                }
+
+                let assigned = false;
+                for (const candidate of candidates) {
+                  try {
+                    await runTransaction(db, async (tx) => {
+                      const redRef = doc(db, "redemptions", d.id);
+                      const redSnap = await tx.get(redRef);
+                      if (!redSnap.exists()) throw new Error("Redemption not found.");
+                      const red = redSnap.data();
+                      if (red.status !== "pending") throw new Error("Redemption already processed.");
+
+                      const codeRef = doc(db, "giftCardCodes", candidate.id);
+                      const codeSnap = await tx.get(codeRef);
+                      if (!codeSnap.exists() || codeSnap.data().status !== "available" || codeSnap.data().cardId !== red.cardId) {
+                        throw new Error("CODE_CONFLICT");
+                      }
+                      const realCode = String(codeSnap.data().code || "").trim();
+                      if (realCode.length < 4) throw new Error("Invalid gift card code.");
+
+                      const walletRef = doc(db, "wallets", red.userId);
+                      const walletSnap = await tx.get(walletRef);
+                      const w = walletSnap.exists()
+                        ? walletSnap.data()
+                        : { availablePoints: 0, lifetimePoints: 0, earnedPoints: 0, redeemedPoints: 0 };
+                      const cost = Number(red.pointsCost || 0);
+                      if (Number(w.availablePoints || 0) < cost) {
+                        throw new Error("Insufficient wallet balance for redemption.");
+                      }
+
+                      const txRef = doc(db, "transactions", `red_${d.id}`);
+                      const txSnap = await tx.get(txRef);
+                      if (txSnap.exists()) throw new Error("Duplicate transaction blocked.");
+
+                      const cardRef = doc(db, "giftCards", red.cardId);
+                      const cardSnap = await tx.get(cardRef);
+
+                      tx.update(codeRef, {
+                        status: "assigned",
+                        assignedToUserId: red.userId,
+                        assignedRedemptionId: d.id,
+                        assignedAt: serverTimestamp(),
+                        updatedAt: serverTimestamp(),
+                      });
+                      tx.set(walletRef, {
+                        userId: red.userId,
+                        availablePoints: Number(w.availablePoints || 0) - cost,
+                        lifetimePoints: Number(w.lifetimePoints || 0),
+                        earnedPoints: Number(w.earnedPoints || 0),
+                        redeemedPoints: Number(w.redeemedPoints || 0) + cost,
+                        updatedAt: serverTimestamp(),
+                      });
+                      tx.set(txRef, {
+                        userId: red.userId,
+                        type: "debit",
+                        source: "redemption",
+                        points: cost,
+                        referenceId: d.id,
+                        title: `${red.brand} ${red.denominationLabel}`.slice(0, 160),
+                        status: "completed",
+                        createdAt: serverTimestamp(),
+                      });
+                      if (cardSnap.exists()) {
+                        tx.update(cardRef, {
+                          stockCount: Math.max(0, Number(cardSnap.data().stockCount || 1) - 1),
+                          updatedAt: serverTimestamp(),
+                        });
+                      }
+                      const redUpdate = {
+                        status: "delivered",
+                        assignedCode: realCode,
+                        assignedCodeId: codeRef.id,
+                        fulfillmentNote: "Gift card code delivered",
+                        updatedAt: serverTimestamp(),
+                      };
+                      if (codeSnap.data().expiryDate) {
+                        redUpdate.expiryDate = codeSnap.data().expiryDate;
+                      }
+                      tx.update(redRef, redUpdate);
+                      tx.set(doc(collection(db, "notifications")), {
+                        userId: red.userId,
+                        title: "Gift Card Delivered",
+                        body: `Your ${red.brand} ${red.denominationLabel} gift card code is ready in My Redemptions.`.slice(0, 500),
+                        category: "redemption",
+                        read: false,
+                        createdAt: serverTimestamp(),
+                        updatedAt: serverTimestamp(),
+                      });
+                    });
+                    assigned = true;
+                    break;
+                  } catch (e) {
+                    if (e.message !== "CODE_CONFLICT") throw e;
+                  }
+                }
+                if (!assigned) throw new Error("Gift Card Out of Stock");
+                showBanner("Real gift card code assigned & wallet debited.");
+              } catch (err) {
+                showBanner(err.message || "Redemption update failed.", true);
+              }
+            };
+            actionTd.appendChild(deliverBtn);
+
+            const rejectBtn = document.createElement("button");
+            rejectBtn.className = "btn btn-danger";
+            rejectBtn.style.marginLeft = "6px";
+            rejectBtn.textContent = "Reject";
+            rejectBtn.onclick = async () => {
+              try {
+                await runTransaction(db, async (tx) => {
+                  const redRef = doc(db, "redemptions", d.id);
+                  const redSnap = await tx.get(redRef);
+                  if (!redSnap.exists() || redSnap.data().status !== "pending") {
+                    throw new Error("Redemption not pending.");
+                  }
+                  const red = redSnap.data();
+                  tx.update(redRef, {
+                    status: "rejected",
+                    fulfillmentNote: "Rejected by admin",
+                    updatedAt: serverTimestamp(),
+                  });
+                  tx.set(doc(collection(db, "notifications")), {
+                    userId: red.userId,
+                    title: "Redemption Rejected",
+                    body: `${red.brand} ${red.denominationLabel} request was rejected. No points were deducted.`.slice(0, 500),
+                    category: "redemption",
+                    read: false,
+                    createdAt: serverTimestamp(),
+                    updatedAt: serverTimestamp(),
+                  });
+                });
+                showBanner("Redemption rejected (no points deducted).");
+              } catch (err) {
+                showBanner(err.message || "Reject failed.", true);
+              }
+            };
+            actionTd.appendChild(rejectBtn);
+          }
+          tr.appendChild(actionTd);
+          tbody.appendChild(tr);
+        });
+        document.getElementById("stat-reds").textContent = pending;
+      });
+
+      document.getElementById("create-task-btn").onclick = async () => {
+        try {
+          const title = document.getElementById("task-title").value.trim();
+          const description = document.getElementById("task-desc").value.trim();
+          const instructions = document.getElementById("task-inst").value.trim();
+          const category = document.getElementById("task-cat").value;
+          const rewardPoints = Number(document.getElementById("task-pts").value);
+          const requiresApproval = document.getElementById("task-approval").checked;
+
+          if (title.length < 3) throw new Error("Title must be at least 3 characters.");
+          if (description.length < 5) throw new Error("Description must be at least 5 characters.");
+          if (instructions.length < 5) throw new Error("Instructions must be at least 5 characters.");
+          if (!Number.isInteger(rewardPoints) || rewardPoints < 1 || rewardPoints > 10000) {
+            throw new Error("Reward points must be an integer between 1 and 10,000.");
+          }
+
+          await addDoc(collection(db, "tasks"), {
+            title,
+            description,
+            instructions,
+            category,
+            rewardPoints,
+            reward_points: rewardPoints,
+            requiresApproval,
+            active: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+          document.getElementById("task-title").value = "";
+          document.getElementById("task-desc").value = "";
+          document.getElementById("task-inst").value = "";
+          showBanner(`Task "${title}" published (+${rewardPoints} PTS)!`);
+        } catch (err) {
+          showBanner(err.message || "Failed to publish task.", true);
+        }
+      };
+
+      document.getElementById("create-gc-btn").onclick = async () => {
+        try {
+          const title = document.getElementById("gc-title").value.trim();
+          const brand = document.getElementById("gc-brand").value.trim();
+          const denominationLabel = document.getElementById("gc-denom").value.trim();
+          const requiredPoints = Number(document.getElementById("gc-pts").value);
+          const quantity = Number(document.getElementById("gc-qty").value);
+          const rawCodes = document.getElementById("gc-codes").value;
+          const expiryDate = document.getElementById("gc-expiry").value.trim();
+          const active = document.getElementById("gc-status").value === "active";
+
+          if (title.length < 2) throw new Error("Gift card name must be at least 2 characters.");
+          if (brand.length < 2) throw new Error("Brand name must be at least 2 characters.");
+          if (!denominationLabel) throw new Error("Gift card value is required.");
+          if (!Number.isInteger(requiredPoints) || requiredPoints < 10) {
+            throw new Error("Required user points must be at least 10.");
+          }
+          if (!Number.isInteger(quantity) || quantity < 1 || quantity > 500) {
+            throw new Error("Gift card quantity must be between 1 and 500.");
+          }
+          if (expiryDate && isExpiryPast(expiryDate)) {
+            throw new Error("Expiry date cannot already be in the past.");
+          }
+          const codes = [...new Set(rawCodes.split(/[\n\r,]+/).map((s) => s.trim()).filter(Boolean))];
+          if (!codes.length || codes.some((c) => c.length < 4 || c.length > 120)) {
+            throw new Error("Enter real redeem code(s) (4-120 chars each).");
+          }
+          if (codes.length !== quantity) {
+            throw new Error(`Quantity (${quantity}) must match unique real codes entered (${codes.length}).`);
+          }
+
+          const batch = writeBatch(db);
+          const cardRef = doc(collection(db, "giftCards"));
+          const cardPayload = {
+            brand,
+            title,
+            denominationLabel,
+            requiredPoints,
+            stockCount: codes.length,
+            active,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          };
+          if (expiryDate) cardPayload.expiryDate = expiryDate;
+          batch.set(cardRef, cardPayload);
+
+          codes.forEach((code) => {
+            const codeRef = doc(collection(db, "giftCardCodes"));
+            const codePayload = {
+              cardId: cardRef.id,
+              brand,
+              giftCardName: title,
+              code,
+              status: "available",
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+            };
+            if (expiryDate) codePayload.expiryDate = expiryDate;
+            batch.set(codeRef, codePayload);
+          });
+
+          await batch.commit();
+          document.getElementById("gc-title").value = "";
+          document.getElementById("gc-brand").value = "";
+          document.getElementById("gc-denom").value = "";
+          document.getElementById("gc-codes").value = "";
+          showBanner(`Gift card "${title}" saved with ${codes.length} real code(s)!`);
+        } catch (err) {
+          showBanner(err.message || "Failed to add gift card.", true);
+        }
+      };
+      onSnapshot(query(collection(db, "appSettings"), where("publicReadable", "==", true), limit(1)), (snap) => {
+        if (!snap.empty) {
+          const s = snap.docs[0].data();
+          if (s.dailyAdLimit !== undefined) document.getElementById("ad-daily-limit").value = s.dailyAdLimit;
+          if (s.adRewardPoints !== undefined) document.getElementById("ad-reward-pts").value = s.adRewardPoints;
+        }
+      });
+
+      document.getElementById("save-ad-settings-btn").onclick = async () => {
+        try {
+          const dailyAdLimit = Number(document.getElementById("ad-daily-limit").value);
+          const adRewardPoints = Number(document.getElementById("ad-reward-pts").value);
+          if (!Number.isInteger(dailyAdLimit) || dailyAdLimit < 0 || dailyAdLimit > 100000) {
+            throw new Error("Daily rewarded ad limit must be between 0 and 100,000.");
+          }
+          if (!Number.isInteger(adRewardPoints) || adRewardPoints < 0 || adRewardPoints > 1000) {
+            throw new Error("Ad reward points must be between 0 and 1,000.");
+          }
+          const existingSnap = await getDocs(query(collection(db, "appSettings"), where("publicReadable", "==", true), limit(1)));
+          const targetRef = existingSnap.empty ? doc(db, "appSettings", "global") : existingSnap.docs[0].ref;
+          const prev = existingSnap.empty ? {} : existingSnap.docs[0].data();
+          await setDoc(targetRef, {
+            publicReadable: true,
+            dailyAdLimit,
+            dailyQuizLimit: Number(prev.dailyQuizLimit ?? 1),
+            dailyReferralLimit: Number(prev.dailyReferralLimit ?? 10),
+            referralRewardPoints: Number(prev.referralRewardPoints ?? 100),
+            adRewardPoints,
+            maintenanceMode: Boolean(prev.maintenanceMode ?? false),
+            updatedAt: serverTimestamp(),
+          });
+          showBanner(`Daily rewarded ad limit saved: ${dailyAdLimit}/day (${adRewardPoints} PTS/ad).`);
+        } catch (err) {
+          showBanner(err.message || "Failed to save ad settings.", true);
+        }
+      };
+    }
+  </script>
+</body>
+</html>

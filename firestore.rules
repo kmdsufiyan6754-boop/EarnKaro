@@ -1,0 +1,523 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email == 'kmdsufiyan6754@gmail.com' && request.auth.token.email_verified == true)
+      );
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 16 &&
+             (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 16)) &&
+             data.status in ['active', 'suspended'] &&
+             data.language in ['en', 'hi'] &&
+             data.themeMode in ['dark', 'light', 'system'] &&
+             data.deletionRequested is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTask(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 600 &&
+             data.instructions is string && data.instructions.size() >= 5 && data.instructions.size() <= 1000 &&
+             data.category in ['survey', 'verification', 'learning', 'partner'] &&
+             data.rewardPoints is int && data.rewardPoints >= 1 && data.rewardPoints <= 10000 &&
+             (!('reward_points' in data) || (data.reward_points is int && data.reward_points == data.rewardPoints)) &&
+             (!('requiresApproval' in data) || data.requiresApproval is bool) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWallet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.availablePoints is int && data.availablePoints >= 0 &&
+             data.lifetimePoints is int && data.lifetimePoints >= 0 &&
+             data.earnedPoints is int && data.earnedPoints >= 0 &&
+             data.redeemedPoints is int && data.redeemedPoints >= 0 &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTransaction(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.type in ['credit', 'debit'] &&
+             data.source in ['ad_reward', 'task', 'quiz', 'referral', 'redemption', 'admin_adjustment'] &&
+             data.points is int && data.points >= 1 && data.points <= 1000000 &&
+             data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.status in ['completed', 'pending', 'reversed'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidTaskSubmission(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.taskId) &&
+             data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 100 &&
+             data.proofNote is string && data.proofNote.size() >= 3 && data.proofNote.size() <= 500 &&
+             (!('proofUri' in data) || (data.proofUri is string && data.proofUri.size() <= 500)) &&
+             data.rewardPoints is int && data.rewardPoints >= 1 && data.rewardPoints <= 10000 &&
+             data.status in ['pending', 'approved', 'rejected'] &&
+             (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReferral(data) {
+      return data.referrerId is string && data.referrerId.size() >= 1 && data.referrerId.size() <= 128 &&
+             data.referrerCode is string && data.referrerCode.size() >= 4 && data.referrerCode.size() <= 16 &&
+             data.referredUserId is string && data.referredUserId.size() >= 1 && data.referredUserId.size() <= 128 &&
+             data.referredEmail is string && data.referredEmail.size() >= 3 && data.referredEmail.size() <= 120 &&
+             data.rewardPoints is int && data.rewardPoints >= 0 && data.rewardPoints <= 10000 &&
+             data.status in ['pending', 'qualified', 'rejected'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuiz(data) {
+      return data.title is string && data.title.size() >= 3 && data.title.size() <= 100 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.rewardPoints is int && data.rewardPoints >= 1 && data.rewardPoints <= 5000 &&
+             data.timeLimitSeconds is int && data.timeLimitSeconds >= 15 && data.timeLimitSeconds <= 600 &&
+             data.active is bool &&
+             data.questions is list && data.questions.size() >= 1 && data.questions.size() <= 20 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidQuizAttempt(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.quizId) &&
+             data.quizTitle is string && data.quizTitle.size() >= 1 && data.quizTitle.size() <= 100 &&
+             data.selectedAnswers is list && data.selectedAnswers.size() >= 1 && data.selectedAnswers.size() <= 20 &&
+             (data.selectedAnswers.size() == 0 || data.selectedAnswers[0] is int) &&
+             data.correctCount is int && data.correctCount >= 0 && data.correctCount <= 20 &&
+             data.totalQuestions is int && data.totalQuestions >= 1 && data.totalQuestions <= 20 &&
+             data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 5000 &&
+             data.status in ['submitted', 'credited', 'rejected'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdReward(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.adUnitId is string && data.adUnitId.size() >= 5 && data.adUnitId.size() <= 100 &&
+             data.nonce is string && data.nonce.size() >= 8 && data.nonce.size() <= 80 &&
+             data.pointsAwarded is int && data.pointsAwarded >= 0 && data.pointsAwarded <= 1000 &&
+             data.status in ['pending_ssv', 'verified', 'rejected'] &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGiftCard(data) {
+      return data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+             data.denominationLabel is string && data.denominationLabel.size() >= 1 && data.denominationLabel.size() <= 40 &&
+             data.requiredPoints is int && data.requiredPoints >= 10 && data.requiredPoints <= 1000000 &&
+             data.stockCount is int && data.stockCount >= 0 && data.stockCount <= 100000 &&
+             (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 40)) &&
+             data.active is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidGiftCardCode(data) {
+      return isValidId(data.cardId) &&
+             data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 60 &&
+             data.giftCardName is string && data.giftCardName.size() >= 2 && data.giftCardName.size() <= 100 &&
+             data.code is string && data.code.size() >= 4 && data.code.size() <= 120 &&
+             (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 40)) &&
+             data.status in ['available', 'assigned'] &&
+             (!('assignedToUserId' in data) || (data.assignedToUserId is string && data.assignedToUserId.size() >= 1 && data.assignedToUserId.size() <= 128)) &&
+             (!('assignedRedemptionId' in data) || isValidId(data.assignedRedemptionId)) &&
+             (!('assignedAt' in data) || isValidTimestamp(data.assignedAt)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidRedemption(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             isValidId(data.cardId) &&
+             (!('giftCardName' in data) || (data.giftCardName is string && data.giftCardName.size() >= 1 && data.giftCardName.size() <= 100)) &&
+             data.brand is string && data.brand.size() >= 2 && data.brand.size() <= 60 &&
+             data.denominationLabel is string && data.denominationLabel.size() >= 1 && data.denominationLabel.size() <= 40 &&
+             data.pointsCost is int && data.pointsCost >= 10 && data.pointsCost <= 1000000 &&
+             data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 120 &&
+             data.status in ['pending', 'approved', 'rejected', 'delivered'] &&
+             (!('assignedCode' in data) || (data.assignedCode is string && data.assignedCode.size() >= 4 && data.assignedCode.size() <= 120)) &&
+             (!('assignedCodeId' in data) || isValidId(data.assignedCodeId)) &&
+             (!('expiryDate' in data) || (data.expiryDate is string && data.expiryDate.size() <= 40)) &&
+             (!('fulfillmentNote' in data) || (data.fulfillmentNote is string && data.fulfillmentNote.size() <= 300)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidNotification(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 500 &&
+             data.category in ['reward', 'task', 'redemption', 'system'] &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAppSetting(data) {
+      return data.publicReadable is bool &&
+             data.dailyAdLimit is int && data.dailyAdLimit >= 0 && data.dailyAdLimit <= 100000 &&
+             data.dailyQuizLimit is int && data.dailyQuizLimit >= 0 && data.dailyQuizLimit <= 50 &&
+             data.dailyReferralLimit is int && data.dailyReferralLimit >= 0 && data.dailyReferralLimit <= 100 &&
+             data.referralRewardPoints is int && data.referralRewardPoints >= 0 && data.referralRewardPoints <= 10000 &&
+             data.adRewardPoints is int && data.adRewardPoints >= 0 && data.adRewardPoints <= 1000 &&
+             data.maintenanceMode is bool &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAdminLog(data) {
+      return data.adminUid is string && data.adminUid == request.auth.uid &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetPath is string && data.targetPath.size() >= 2 && data.targetPath.size() <= 200 &&
+             data.details is string && data.details.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'active' &&
+                       incoming().deletionRequested == false &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'email', 'referralCode', 'status', 'language', 'themeMode', 'deletionRequested', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'displayName', 'email', 'referralCode', 'referredByCode', 'status', 'language', 'themeMode', 'deletionRequested', 'createdAt', 'updatedAt']);
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) && (
+                         isAdmin() ||
+                         (
+                           request.auth.uid == userId &&
+                           incoming().userId == existing().userId &&
+                           incoming().email == existing().email &&
+                           incoming().referralCode == existing().referralCode &&
+                           incoming().status == existing().status &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'language', 'themeMode', 'deletionRequested', 'referredByCode', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    // Server & Admin-authoritative wallets: users can ONLY read their own wallet; NEVER write directly.
+    match /wallets/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update: if isAdmin() &&
+                               isValidId(userId) &&
+                               isValidWallet(incoming()) &&
+                               incoming().userId == userId &&
+                               incoming().keys().hasAll(['userId', 'availablePoints', 'lifetimePoints', 'earnedPoints', 'redeemedPoints', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['userId', 'availablePoints', 'lifetimePoints', 'earnedPoints', 'redeemedPoints', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Immutable ledger transactions: users can ONLY read their own transactions; admins/backend create only.
+    match /transactions/{txId} {
+      allow get: if isSignedIn() && isValidId(txId) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() &&
+                       isValidId(txId) &&
+                       isValidTransaction(incoming()) &&
+                       incoming().keys().hasAll(['userId', 'type', 'source', 'points', 'referenceId', 'title', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'type', 'source', 'points', 'referenceId', 'title', 'status', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    match /tasks/{taskId} {
+      allow get: if isSignedIn() && isValidId(taskId) && (resource.data.active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(taskId) && isValidTask(incoming()) &&
+                       incoming().keys().hasAll(['title', 'description', 'instructions', 'category', 'rewardPoints', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'description', 'instructions', 'category', 'rewardPoints', 'reward_points', 'requiresApproval', 'active', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(taskId) && isValidTask(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(taskId);
+    }
+
+    match /taskSubmissions/{submissionId} {
+      allow get: if isSignedIn() && isValidId(submissionId) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       isValidTaskSubmission(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       !('reviewNote' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'taskId', 'taskTitle', 'proofNote', 'rewardPoints', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'taskId', 'taskTitle', 'proofNote', 'proofUri', 'rewardPoints', 'status', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+                       get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.active == true &&
+                       incoming().rewardPoints == get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.rewardPoints;
+      allow update: if isSignedIn() &&
+                       isValidId(submissionId) &&
+                       isValidTaskSubmission(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().taskId == existing().taskId &&
+                       incoming().createdAt == existing().createdAt && (
+                         (
+                           isAdmin() &&
+                           existing().status == 'pending' &&
+                           incoming().status in ['approved', 'rejected'] &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewNote', 'rewardPoints', 'updatedAt'])
+                         ) || (
+                           existing().userId == request.auth.uid &&
+                           existing().status == 'rejected' &&
+                           incoming().status == 'pending' &&
+                           exists(/databases/$(database)/documents/tasks/$(incoming().taskId)) &&
+                           get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.active == true &&
+                           incoming().rewardPoints == get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.rewardPoints &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['proofNote', 'proofUri', 'rewardPoints', 'status', 'updatedAt'])
+                         )
+                       );
+      allow delete: if false;
+    }
+
+    match /referrals/{referralId} {
+      allow get: if isSignedIn() && isValidId(referralId) && (
+        resource.data.referrerId == request.auth.uid ||
+        resource.data.referredUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.referrerId == request.auth.uid ||
+        resource.data.referredUserId == request.auth.uid ||
+        isAdmin()
+      );
+      allow create: if isSignedIn() &&
+                       isValidId(referralId) &&
+                       isValidReferral(incoming()) &&
+                       incoming().referredUserId == request.auth.uid &&
+                       incoming().referrerId != request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().rewardPoints == 0 &&
+                       incoming().keys().hasAll(['referrerId', 'referrerCode', 'referredUserId', 'referredEmail', 'rewardPoints', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['referrerId', 'referrerCode', 'referredUserId', 'referredEmail', 'rewardPoints', 'status', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() &&
+                       isValidId(referralId) &&
+                       isValidReferral(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /quizzes/{quizId} {
+      allow get: if isSignedIn() && isValidId(quizId) && (resource.data.active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(quizId) && isValidQuiz(incoming()) &&
+                       incoming().keys().hasAll(['title', 'category', 'description', 'rewardPoints', 'timeLimitSeconds', 'active', 'questions', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['title', 'category', 'description', 'rewardPoints', 'timeLimitSeconds', 'active', 'questions', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(quizId) && isValidQuiz(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidId(quizId);
+    }
+
+    match /quizAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(attemptId) &&
+                       isValidQuizAttempt(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'submitted' &&
+                       incoming().pointsAwarded == 0 &&
+                       incoming().keys().hasAll(['userId', 'quizId', 'quizTitle', 'selectedAnswers', 'correctCount', 'totalQuestions', 'pointsAwarded', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'quizId', 'quizTitle', 'selectedAnswers', 'correctCount', 'totalQuestions', 'pointsAwarded', 'status', 'createdAt']) &&
+                       exists(/databases/$(database)/documents/quizzes/$(incoming().quizId));
+      allow update: if isAdmin() && isValidId(attemptId) && isValidQuizAttempt(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /adRewards/{claimId} {
+      allow get: if isSignedIn() && isValidId(claimId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(claimId) &&
+                       isValidAdReward(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending_ssv' &&
+                       incoming().pointsAwarded == 0 &&
+                       incoming().keys().hasAll(['userId', 'adUnitId', 'nonce', 'pointsAwarded', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'adUnitId', 'nonce', 'pointsAwarded', 'status', 'createdAt']);
+      allow update: if isAdmin() && isValidId(claimId) && isValidAdReward(incoming()) &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+
+    match /giftCards/{cardId} {
+      allow get: if isSignedIn() && isValidId(cardId) && (resource == null || resource.data.active == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.active == true || isAdmin());
+      allow create: if isAdmin() && isValidId(cardId) && isValidGiftCard(incoming()) &&
+                       incoming().keys().hasAll(['brand', 'title', 'denominationLabel', 'requiredPoints', 'stockCount', 'active', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['brand', 'title', 'denominationLabel', 'requiredPoints', 'stockCount', 'expiryDate', 'active', 'createdAt', 'updatedAt']);
+      allow update: if isAdmin() && isValidId(cardId) && isValidGiftCard(incoming()) &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().keys().hasOnly(['brand', 'title', 'denominationLabel', 'requiredPoints', 'stockCount', 'expiryDate', 'active', 'createdAt', 'updatedAt']);
+      allow delete: if isAdmin() && isValidId(cardId);
+    }
+
+    // Strictly Admin/Backend-only gift card redeem code vault: NEVER readable or writable by regular users
+    match /giftCardCodes/{codeId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(codeId) &&
+                       isValidGiftCardCode(incoming()) &&
+                       incoming().status == 'available' &&
+                       !('assignedToUserId' in incoming()) &&
+                       !('assignedRedemptionId' in incoming()) &&
+                       !('assignedAt' in incoming()) &&
+                       incoming().keys().hasAll(['cardId', 'brand', 'giftCardName', 'code', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['cardId', 'brand', 'giftCardName', 'code', 'expiryDate', 'status', 'createdAt', 'updatedAt']) &&
+                       existsAfter(/databases/$(database)/documents/giftCards/$(incoming().cardId));
+      allow update: if isAdmin() &&
+                       isValidId(codeId) &&
+                       isValidGiftCardCode(incoming()) &&
+                       incoming().cardId == existing().cardId &&
+                       incoming().createdAt == existing().createdAt &&
+                       existing().status == 'available' && (
+                         (
+                           incoming().status == 'available' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['code', 'expiryDate', 'brand', 'giftCardName', 'updatedAt'])
+                         ) || (
+                           incoming().status == 'assigned' &&
+                           ('assignedToUserId' in incoming()) &&
+                           ('assignedRedemptionId' in incoming()) &&
+                           ('assignedAt' in incoming()) &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedToUserId', 'assignedRedemptionId', 'assignedAt', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(codeId) && resource.data.status == 'available';
+    }
+
+    match /redemptions/{redemptionId} {
+      allow get: if isSignedIn() && isValidId(redemptionId) && (resource == null || resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(redemptionId) &&
+                       isValidRedemption(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       !('assignedCode' in incoming()) &&
+                       !('assignedCodeId' in incoming()) &&
+                       !('fulfillmentNote' in incoming()) &&
+                       incoming().keys().hasAll(['userId', 'cardId', 'brand', 'denominationLabel', 'pointsCost', 'recipientEmail', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'cardId', 'giftCardName', 'brand', 'denominationLabel', 'pointsCost', 'recipientEmail', 'expiryDate', 'status', 'createdAt', 'updatedAt']) &&
+                       exists(/databases/$(database)/documents/giftCards/$(incoming().cardId)) &&
+                       get(/databases/$(database)/documents/giftCards/$(incoming().cardId)).data.active == true &&
+                       get(/databases/$(database)/documents/giftCards/$(incoming().cardId)).data.stockCount > 0 &&
+                       incoming().pointsCost == get(/databases/$(database)/documents/giftCards/$(incoming().cardId)).data.requiredPoints;
+      allow update: if isAdmin() &&
+                       isValidId(redemptionId) &&
+                       isValidRedemption(incoming()) &&
+                       existing().status == 'pending' &&
+                       incoming().userId == existing().userId &&
+                       incoming().cardId == existing().cardId &&
+                       incoming().pointsCost == existing().pointsCost &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'assignedCode', 'assignedCodeId', 'expiryDate', 'fulfillmentNote', 'updatedAt']) && (
+                         (
+                           incoming().status == 'rejected' &&
+                           !('assignedCode' in incoming()) &&
+                           !('assignedCodeId' in incoming())
+                         ) || (
+                           incoming().status == 'delivered' &&
+                           ('assignedCode' in incoming()) &&
+                           ('assignedCodeId' in incoming()) &&
+                           exists(/databases/$(database)/documents/giftCardCodes/$(incoming().assignedCodeId)) &&
+                           get(/databases/$(database)/documents/giftCardCodes/$(incoming().assignedCodeId)).data.cardId == existing().cardId &&
+                           get(/databases/$(database)/documents/giftCardCodes/$(incoming().assignedCodeId)).data.status == 'available' &&
+                           getAfter(/databases/$(database)/documents/giftCardCodes/$(incoming().assignedCodeId)).data.status == 'assigned' &&
+                           getAfter(/databases/$(database)/documents/giftCardCodes/$(incoming().assignedCodeId)).data.assignedRedemptionId == redemptionId
+                         )
+                       );
+      allow delete: if false;
+    }
+
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() && isValidId(notificationId) && isValidNotification(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       isValidNotification(incoming()) && (
+                         isAdmin() ||
+                         (
+                           resource.data.userId == request.auth.uid &&
+                           incoming().userId == existing().userId &&
+                           incoming().title == existing().title &&
+                           incoming().body == existing().body &&
+                           incoming().category == existing().category &&
+                           incoming().createdAt == existing().createdAt &&
+                           incoming().diff(existing()).affectedKeys().hasOnly(['read', 'updatedAt'])
+                         )
+                       );
+      allow delete: if isAdmin() && isValidId(notificationId);
+    }
+
+    match /appSettings/{settingId} {
+      allow get: if isSignedIn() && isValidId(settingId) && (resource == null || resource.data.publicReadable == true || isAdmin());
+      allow list: if isSignedIn() && (resource.data.publicReadable == true || isAdmin());
+      allow create, update: if isAdmin() && isValidId(settingId) && isValidAppSetting(incoming()) &&
+                               incoming().keys().hasAll(['publicReadable', 'dailyAdLimit', 'dailyQuizLimit', 'dailyReferralLimit', 'referralRewardPoints', 'adRewardPoints', 'maintenanceMode', 'updatedAt']) &&
+                               incoming().keys().hasOnly(['publicReadable', 'dailyAdLimit', 'dailyQuizLimit', 'dailyReferralLimit', 'referralRewardPoints', 'adRewardPoints', 'maintenanceMode', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAdminLog(incoming()) &&
+                       incoming().keys().hasAll(['adminUid', 'action', 'targetPath', 'details', 'createdAt']) &&
+                       incoming().keys().hasOnly(['adminUid', 'action', 'targetPath', 'details', 'createdAt']);
+      allow update, delete: if false;
+    }
+  }
+}

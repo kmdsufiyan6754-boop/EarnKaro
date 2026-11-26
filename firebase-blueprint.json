@@ -1,0 +1,317 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Registered EarnKaro user profile with preferences and account status.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "Verified email address" },
+        "referralCode": { "type": "string", "description": "Unique immutable referral code" },
+        "referredByCode": { "type": "string", "description": "Optional referral code entered by user" },
+        "status": { "type": "string", "enum": ["active", "suspended"] },
+        "language": { "type": "string", "enum": ["en", "hi"] },
+        "themeMode": { "type": "string", "enum": ["dark", "light", "system"] },
+        "deletionRequested": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "referralCode", "status", "language", "themeMode", "deletionRequested", "createdAt", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Server-authoritative reward points ledger for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "availablePoints": { "type": "integer" },
+        "lifetimePoints": { "type": "integer" },
+        "earnedPoints": { "type": "integer" },
+        "redeemedPoints": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "availablePoints", "lifetimePoints", "earnedPoints", "redeemedPoints", "updatedAt"]
+    },
+    "RewardTransaction": {
+      "title": "RewardTransaction",
+      "description": "Immutable server-verified point credit or debit transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["credit", "debit"] },
+        "source": { "type": "string", "enum": ["ad_reward", "task", "quiz", "referral", "redemption", "admin_adjustment"] },
+        "points": { "type": "integer" },
+        "referenceId": { "type": "string" },
+        "title": { "type": "string" },
+        "status": { "type": "string", "enum": ["completed", "pending", "reversed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "source", "points", "referenceId", "title", "status", "createdAt"]
+    },
+    "EarnTask": {
+      "title": "EarnTask",
+      "description": "Verified earning task published by platform admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "instructions": { "type": "string" },
+        "category": { "type": "string", "enum": ["survey", "verification", "learning", "partner"] },
+        "rewardPoints": { "type": "integer" },
+        "reward_points": { "type": "integer" },
+        "requiresApproval": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "description", "instructions", "category", "rewardPoints", "active", "createdAt", "updatedAt"]
+    },
+    "TaskSubmission": {
+      "title": "TaskSubmission",
+      "description": "User proof submission for an earning task awaiting admin review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "taskId": { "type": "string" },
+        "taskTitle": { "type": "string" },
+        "proofNote": { "type": "string" },
+        "proofUri": { "type": "string" },
+        "rewardPoints": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "taskId", "taskTitle", "proofNote", "rewardPoints", "status", "createdAt", "updatedAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Tracked referral registration awaiting server-side qualification.",
+      "type": "object",
+      "properties": {
+        "referrerId": { "type": "string" },
+        "referrerCode": { "type": "string" },
+        "referredUserId": { "type": "string" },
+        "referredEmail": { "type": "string" },
+        "rewardPoints": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending", "qualified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerId", "referrerCode", "referredUserId", "referredEmail", "rewardPoints", "status", "createdAt", "updatedAt"]
+    },
+    "Quiz": {
+      "title": "Quiz",
+      "description": "Daily educational quiz managed by admins.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "rewardPoints": { "type": "integer" },
+        "timeLimitSeconds": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "questions": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "category", "description", "rewardPoints", "timeLimitSeconds", "active", "questions", "createdAt", "updatedAt"]
+    },
+    "QuizAttempt": {
+      "title": "QuizAttempt",
+      "description": "Submitted user answers for server-side validation and reward processing.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "quizId": { "type": "string" },
+        "quizTitle": { "type": "string" },
+        "selectedAnswers": { "type": "array" },
+        "correctCount": { "type": "integer" },
+        "totalQuestions": { "type": "integer" },
+        "pointsAwarded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["submitted", "credited", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "quizId", "quizTitle", "selectedAnswers", "correctCount", "totalQuestions", "pointsAwarded", "status", "createdAt"]
+    },
+    "AdRewardClaim": {
+      "title": "AdRewardClaim",
+      "description": "AdMob rewarded ad verification nonce awaiting server-side verification.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "adUnitId": { "type": "string" },
+        "nonce": { "type": "string" },
+        "pointsAwarded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["pending_ssv", "verified", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "adUnitId", "nonce", "pointsAwarded", "status", "createdAt"]
+    },
+    "GiftCardItem": {
+      "title": "GiftCardItem",
+      "description": "Available gift card catalog item (contains no secret redeem codes).",
+      "type": "object",
+      "properties": {
+        "brand": { "type": "string" },
+        "title": { "type": "string" },
+        "denominationLabel": { "type": "string" },
+        "requiredPoints": { "type": "integer" },
+        "stockCount": { "type": "integer" },
+        "expiryDate": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["brand", "title", "denominationLabel", "requiredPoints", "stockCount", "active", "createdAt", "updatedAt"]
+    },
+    "GiftCardCode": {
+      "title": "GiftCardCode",
+      "description": "Admin-only vault storing real unused and assigned gift card redeem codes.",
+      "type": "object",
+      "properties": {
+        "cardId": { "type": "string" },
+        "brand": { "type": "string" },
+        "giftCardName": { "type": "string" },
+        "code": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "status": { "type": "string", "enum": ["available", "assigned"] },
+        "assignedToUserId": { "type": "string" },
+        "assignedRedemptionId": { "type": "string" },
+        "assignedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["cardId", "brand", "giftCardName", "code", "status", "createdAt", "updatedAt"]
+    },
+    "RedemptionRequest": {
+      "title": "RedemptionRequest",
+      "description": "User gift card redemption record with real assigned code upon delivery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "cardId": { "type": "string" },
+        "giftCardName": { "type": "string" },
+        "brand": { "type": "string" },
+        "denominationLabel": { "type": "string" },
+        "pointsCost": { "type": "integer" },
+        "recipientEmail": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected", "delivered"] },
+        "assignedCode": { "type": "string" },
+        "assignedCodeId": { "type": "string" },
+        "expiryDate": { "type": "string" },
+        "fulfillmentNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "cardId", "brand", "denominationLabel", "pointsCost", "recipientEmail", "status", "createdAt", "updatedAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User notification record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "category": { "type": "string", "enum": ["reward", "task", "redemption", "system"] },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "category", "read", "createdAt", "updatedAt"]
+    },
+    "AppSetting": {
+      "title": "AppSetting",
+      "description": "Configurable reward and daily limit rules.",
+      "type": "object",
+      "properties": {
+        "publicReadable": { "type": "boolean" },
+        "dailyAdLimit": { "type": "integer" },
+        "dailyQuizLimit": { "type": "integer" },
+        "dailyReferralLimit": { "type": "integer" },
+        "referralRewardPoints": { "type": "integer" },
+        "adRewardPoints": { "type": "integer" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["publicReadable", "dailyAdLimit", "dailyQuizLimit", "dailyReferralLimit", "referralRewardPoints", "adRewardPoints", "maintenanceMode", "updatedAt"]
+    },
+    "AdminLog": {
+      "title": "AdminLog",
+      "description": "Immutable admin audit log entry.",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string" },
+        "action": { "type": "string" },
+        "targetPath": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "targetPath", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profiles scoped to authenticated owner or admin."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Server-authoritative user reward point balances."
+    },
+    "/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/RewardTransaction" },
+      "description": "Server-created point ledger transactions."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/EarnTask" },
+      "description": "Active earning tasks managed by admins."
+    },
+    "/taskSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/TaskSubmission" },
+      "description": "User task completion proof submissions."
+    },
+    "/referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/ReferralRecord" },
+      "description": "Referral tracking records."
+    },
+    "/quizzes/{quizId}": {
+      "schema": { "$ref": "#/entities/Quiz" },
+      "description": "Daily educational quizzes."
+    },
+    "/quizAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/QuizAttempt" },
+      "description": "User quiz attempts awaiting server reward validation."
+    },
+    "/adRewards/{claimId}": {
+      "schema": { "$ref": "#/entities/AdRewardClaim" },
+      "description": "Rewarded ad SSV claim records."
+    },
+    "/giftCards/{cardId}": {
+      "schema": { "$ref": "#/entities/GiftCardItem" },
+      "description": "Gift card store catalog (no redeem codes)."
+    },
+    "/giftCardCodes/{codeId}": {
+      "schema": { "$ref": "#/entities/GiftCardCode" },
+      "description": "Admin-only vault of real gift card redeem codes."
+    },
+    "/redemptions/{redemptionId}": {
+      "schema": { "$ref": "#/entities/RedemptionRequest" },
+      "description": "Gift card redemption records."
+    },
+    "/notifications/{notificationId}": {
+      "schema": { "$ref": "#/entities/AppNotification" },
+      "description": "Per-user notifications."
+    },
+    "/appSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/AppSetting" },
+      "description": "Platform reward limits and configuration."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminLog" },
+      "description": "Admin audit trail logs."
+    }
+  }
+}

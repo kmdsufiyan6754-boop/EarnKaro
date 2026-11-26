@@ -1,0 +1,13 @@
+{
+  "name": "earnkaro-backend",
+  "version": "1.0.0",
+  "description": "Server-authoritative reward verification and admin API for EarnKaro",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "firebase-admin": "^13.0.2"
+  }
+}
